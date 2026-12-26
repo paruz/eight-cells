@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Eight Cells</title>
+<meta name="description" content="Find the hidden 8-character equation in 6 tries. Endless puzzles, works offline.">
+<meta name="theme-color" content="#fdfdf8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#22332c" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<style>
+@font-face{font-family:Pangolin;src:url(fonts/pangolin.woff2) format("woff2");font-display:swap}
+:root{color-scheme:light dark;
+--bg:light-dark(#fdfdf8,#22332c);--grid:light-dark(#cfe0f2,#2d4239);--ink:light-dark(#1d3a8f,#f2f1e6);--soft:light-dark(#5a6a93,#b5c4b8);
+--margin:light-dark(#e0465a,#e88a8f);--cell:light-dark(#ffffff,#2a3e35);--line:light-dark(#7f9ccb,#6f8a7c);
+--ok:light-dark(#1f8a4c,#8fe0a6);--okt:light-dark(#ffffff,#12281b);--near:light-dark(#ffc93d,#ffd766);--neart:light-dark(#3a2a00,#2f2400);--no:light-dark(#8791a6,#14201a);--not:light-dark(#ffffff,#93a599)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%;height:100dvh;overscroll-behavior:none}
+body{margin:0;color:var(--ink);font:17px/1.4 Pangolin,"Comic Sans MS","Segoe UI",system-ui,sans-serif;overflow:hidden;touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;
+background:linear-gradient(var(--grid) 1px,transparent 1px) 0 0/24px 24px,linear-gradient(90deg,var(--grid) 1px,transparent 1px) 0 0/24px 24px,var(--bg)}
+button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer}
+:focus-visible{outline:3px solid var(--margin);outline-offset:2px}
+#app{height:100%;max-width:520px;margin:auto;padding:4px 12px 12px;display:flex;flex-direction:column;gap:8px;container-type:size}
+header{display:flex;align-items:center;gap:4px;border-bottom:2px solid var(--margin)}
+h1{font-size:26px;line-height:1.1;font-weight:400;margin:0;flex:1}
+header button{height:44px;padding:0 9px;font-size:16px;text-decoration:underline;text-underline-offset:4px;text-decoration-color:var(--line)}
+#board{flex:1;min-height:0;display:grid;align-content:center;justify-content:center;gap:5px;--s:min((100cqw - 36px)/8,(100cqh - 349px)/6,58px);grid-template-columns:repeat(8,var(--s));grid-auto-rows:var(--s)}
+.c{display:grid;place-items:center;background:var(--cell);border:1.5px solid var(--line);border-radius:4px;font-size:calc(var(--s)*.66);line-height:1;padding:0}
+.off{opacity:.55}
+.cur{border:3px solid var(--ink)}
+.correct{background:var(--ok);color:var(--okt);border-color:var(--ok)}
+.present{background:var(--near);color:var(--neart);border-color:var(--near)}
+.absent{background:var(--no);color:var(--not);border-color:var(--no)}
+.flip{animation:flip .42s both;animation-delay:calc(var(--i)*70ms)}
+@keyframes flip{0%{transform:scaleY(1);background:var(--cell);color:var(--ink);border-color:var(--line)}49%{transform:scaleY(0);background:var(--cell);color:var(--ink);border-color:var(--line)}51%{transform:scaleY(0)}100%{transform:scaleY(1)}}
+.shake{animation:shake .35s}
+@keyframes shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+#msg{height:48px;display:grid;place-items:center;text-align:center;font-size:17px;line-height:1.25}
+#msg.bad{color:light-dark(#c2263c,#ffb3b6)}
+#pad,#end{height:204px;flex:none}
+#pad{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:repeat(3,1fr);gap:6px}
+#pad button{background:var(--cell);border:1.5px solid var(--line);border-radius:8px;font-size:27px;line-height:1}
+#pad button:active{transform:translateY(2px)}
+#pad .correct{background:var(--ok);border-color:var(--ok)}#pad .present{background:var(--near);border-color:var(--near)}#pad .absent{background:var(--no);border-color:var(--no)}
+#pad .w2{grid-column:span 2}#pad .w3{grid-column:span 3}
+#pad #enter{background:var(--ink);color:var(--bg);border-color:var(--ink);font-size:22px}
+#pad #del{font-size:19px}
+#end{display:flex;flex-direction:column;justify-content:center;gap:10px;text-align:center}
+#end p{margin:0}
+#said{font-size:26px;line-height:1.15}
+#sol{font-size:30px;line-height:1.1;letter-spacing:.06em}
+#next{height:60px;border-radius:10px;background:var(--ink);color:var(--bg);font-size:24px}
+dialog{color:var(--ink);background:var(--bg);border:2px solid var(--line);border-radius:12px;padding:16px 18px;width:min(440px,calc(100vw - 24px));max-height:calc(100% - 24px);overflow:auto}
+dialog::backdrop{background:#0008}
+dialog h2{font-size:26px;font-weight:400;margin:0 0 8px;line-height:1.1}
+dialog p{margin:0 0 10px}
+dialog .row{display:grid;grid-template-columns:repeat(8,minmax(0,38px));gap:4px;--s:38px;margin:0 0 6px}
+dialog .row .c{aspect-ratio:1;font-size:22px}
+dialog .close{width:100%;height:48px;border-radius:10px;background:var(--ink);color:var(--bg);font-size:20px;margin-top:6px}
+label{display:flex;gap:10px;align-items:center;min-height:44px}
+input{width:22px;height:22px;accent-color:var(--ok)}
+.nums{display:grid;grid-template-columns:repeat(4,1fr);text-align:center;margin-bottom:12px}
+.nums b{display:block;font-weight:400;font-size:32px;line-height:1.1}
+.nums span{font-size:14px;color:var(--soft)}
+.bar{display:grid;grid-template-columns:18px 1fr;gap:8px;align-items:center;margin:0 0 5px}
+.bar i{font-style:normal;background:var(--ok);color:var(--okt);border-radius:4px;padding:1px 8px;text-align:right;min-width:28px}
+@media(max-height:560px){#pad,#end{height:150px}#msg{height:26px;font-size:14px}#board{--s:min((100cqw - 36px)/8,(100cqh - 273px)/6)}#end{gap:5px}#next{height:46px}#sol,#said{font-size:21px}}
+@media(prefers-reduced-motion:reduce){.flip,.shake{animation:none}}
+</style>
+</head>
+<body>
+<div id="app">
+  <header><h1>Eight Cells</h1><button id="install" hidden>Install</button><button id="openStats">Stats</button><button id="openRules">Rules</button></header>
+  <main id="board" aria-label="Board"></main>
+  <div id="msg" role="status"></div>
+  <div id="pad"></div>
+  <section id="end" hidden><p id="said"></p><p id="sol"></p><button id="next">Next puzzle</button></section>
+</div>
+<dialog id="rules">
+  <h2>Rules</h2>
+  <p>Find the hidden 8-character equation in 6 tries. Every guess must be a true equation, with only a number after =.</p>
+  <div class="row" id="sample"></div>
+  <p>Green: right symbol, right place. Yellow: in the equation, but somewhere else. Grey: not in it, or one repeat too many.</p>
+  <p>× and ÷ go before + and −. Fractions and negatives can appear along the way, as in 8÷32×4=1.</p>
+  <p>Answers have no leading zeros and no lone 0 before =. The result itself can be 0.</p>
+  <label for="comm"><input type="checkbox" id="comm">Accept a different order: 20+10=30 for 10+20=30</label>
+  <button class="close">Play</button>
+</dialog>
+<dialog id="stats">
+  <h2>Stats</h2><div class="nums" id="nums"></div><p>Solved on try</p><div id="bars"></div>
+  <p id="where"></p><button class="close">Play</button>
+</dialog>
+<script src="core.js"></script>
+<script>
+{
+const { LEN, TRIES, check, colour, sameByOrder, buildAnswers, makePicker } = Core;
+const $ = id => document.getElementById(id), KEY = 'eight-cells-v1', KEEP = 600;
+const show = c => ({ '*': '×', '/': '÷', '-': '−' })[c] || c || '';
+const spoken = c => ({ '*': 'times', '/': 'divided by', '-': 'minus', '+': 'plus', '=': 'equals' })[c] || c || 'empty';
+const words = { correct: 'right place', present: 'wrong place', absent: 'not in it' };
+const pick = makePicker(buildAnswers());
+let S = null, draft = Array(LEN).fill(''), cur = 0, flipRow = -1, busy = false;
+let localOk = true;
+
+const fresh = () => ({ v: 1, ans: pick(), rows: [], done: '', comm: true, recent: [], stats: { played: 0, won: 0, streak: 0, best: 0, dist: [0, 0, 0, 0, 0, 0] } });
+const good = s => s && s.v === 1 && typeof s.ans === 'string' && check(s.ans).ok && Array.isArray(s.rows) && s.stats && Array.isArray(s.recent);
+
+function saveLocal() {
+  try { localStorage.setItem(KEY, JSON.stringify({ S, draft, cur })); localOk = true; } catch { localOk = false; }
+}
+const save = saveLocal;
+
+function start() {
+  S.recent = [...S.recent, S.ans].slice(-KEEP);
+  S.ans = pick(S.recent); S.rows = []; S.done = '';
+  draft = Array(LEN).fill(''); cur = 0; flipRow = -1;
+  save(); say(''); draw();
+}
+function say(text, bad) { $('msg').textContent = text; $('msg').className = bad ? 'bad' : ''; }
+
+function cell(ch, cls, label, i) {
+  const e = document.createElement(cls.includes('live') ? 'button' : 'div');
+  e.className = 'c ' + cls; e.textContent = show(ch); e.style.setProperty('--i', i);
+  e.setAttribute('aria-label', label); if (e.tagName === 'DIV') e.setAttribute('role', 'img');
+  return e;
+}
+function draw() {
+  const out = [];
+  for (let r = 0; r < TRIES; r++) {
+    const g = S.rows[r], col = g && colour(g, S.ans), live = !g && !S.done && r === S.rows.length;
+    for (let i = 0; i < LEN; i++) {
+      if (g) out.push(cell(g[i], col[i] + (r === flipRow ? ' flip' : ''), `${spoken(g[i])}: ${words[col[i]]}`, i));
+      else if (live) {
+        const e = cell(draft[i], 'live' + (i === cur ? ' cur' : ''), `Cell ${i + 1}: ${spoken(draft[i])}`, i);
+        e.id = 'cell' + i; e.onclick = () => { cur = i; saveLocal(); draw(); };
+        out.push(e);
+      } else out.push(cell('', 'off', 'empty', i));
+    }
+  }
+  $('board').replaceChildren(...out);
+  const best = {}, rank = { absent: 1, present: 2, correct: 3 };
+  if (!busy) for (const g of S.rows) colour(g, S.ans).forEach((c, i) => { if (rank[c] > (rank[best[g[i]]] || 0)) best[g[i]] = c; });
+  if (!busy) document.querySelectorAll('#pad [data-k]').forEach(b => { b.className = (b.dataset.w || '') + ' ' + (best[b.dataset.k] || ''); });
+  const over = !!S.done && !busy;
+  $('pad').hidden = over; $('end').hidden = !over;
+  if (over) {
+    $('said').textContent = S.done === 'win' ? ['Solved on the first try!', 'Solved on try 2!', 'Solved on try 3!', 'Solved on try 4!', 'Solved on try 5!', 'Solved on the last try!'][S.rows.length - 1] : 'Out of tries. It was:';
+    $('sol').textContent = S.done === 'win' ? '' : [...S.ans].map(show).join('');
+    $('sol').hidden = S.done === 'win';
+  }
+}
+function type(ch) {
+  if (S.done || busy) return;
+  if (cur >= LEN) return;
+  draft[cur] = ch; cur = Math.min(LEN, cur + 1); say(''); saveLocal(); draw();
+}
+function erase() {
+  if (S.done || busy) return;
+  if (cur < LEN && draft[cur]) draft[cur] = '';
+  else if (cur > 0) draft[--cur] = '';
+  say(''); saveLocal(); draw();
+}
+function enter() {
+  if (busy) return;
+  if (S.done) return start();
+  let g = draft.join('');
+  const c = draft.every(Boolean) ? check(g) : { error: 'Fill all 8 cells' };
+  if (!c.ok) {
+    say(c.error, true);
+    for (let i = 0; i < LEN; i++) $('cell' + i).classList.add('shake');
+    return;
+  }
+  const win = g === S.ans || (S.comm && sameByOrder(g, S.ans)), swapped = win && g !== S.ans;
+  if (swapped) g = S.ans;
+  S.rows.push(g); flipRow = S.rows.length - 1;
+  if (win || S.rows.length === TRIES) {
+    const t = S.stats; S.done = win ? 'win' : 'loss'; t.played++;
+    if (win) { t.won++; t.streak++; t.best = Math.max(t.best, t.streak); t.dist[S.rows.length - 1]++; } else t.streak = 0;
+  }
+  draft = Array(LEN).fill(''); cur = 0; save();
+  say(swapped ? 'Counted in a different order, shown the original way' : c.note);
+  busy = true; draw();
+  setTimeout(() => { busy = false; flipRow = -1; draw(); if (S.done && document.activeElement === document.body) $('next').focus({ preventScroll: true }); }, matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : 930);
+}
+
+$('pad').innerHTML = [...'12345+-67890*/'].map(k => `<button data-k="${k}" id="k${k.charCodeAt(0)}" aria-label="${spoken(k)}">${show(k)}</button>`).join('') +
+  '<button id="del" class="w2">Delete</button><button data-k="=" data-w="w2" class="w2" id="k61" aria-label="equals">=</button><button id="enter" class="w3">Enter</button>';
+$('pad').onclick = e => { const b = e.target.closest('button'); if (!b || !S) return; b.id === 'del' ? erase() : b.id === 'enter' ? enter() : type(b.dataset.k); };
+$('next').onclick = () => S && start();
+addEventListener('keydown', e => {
+  if (!S || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return;
+  const k = ({ x: '*', ':': '/', '×': '*', '÷': '/', ',': '' })[e.key.toLowerCase()] ?? e.key;
+  if (e.key === 'Enter') { if (e.target.closest?.('header')) return; e.preventDefault(); if (!e.repeat) enter(); }
+  else if (e.key === 'Backspace') { e.preventDefault(); erase(); }
+  else if (e.key === 'ArrowLeft') { cur = Math.max(0, cur - 1); draw(); }
+  else if (e.key === 'ArrowRight') { cur = Math.min(LEN - 1, cur + 1); draw(); }
+  else if (/^[\d+\-*/=]$/.test(k)) { e.preventDefault(); type(k); }
+});
+
+$('sample').replaceChildren(...[...'10+05=15'].map((ch, i) => cell(ch, colour('10+05=15', '2-8+11=5')[i], spoken(ch), i)));
+$('openRules').onclick = () => { if (!S) return; $('comm').checked = S.comm; $('rules').showModal(); };
+$('comm').onchange = () => { S.comm = $('comm').checked; save(); };
+$('openStats').onclick = () => {
+  if (!S) return;
+  const t = S.stats, max = Math.max(1, ...t.dist);
+  $('nums').innerHTML = [[t.played, 'played'], [t.played ? Math.round(100 * t.won / t.played) + '%' : '0%', 'solved'], [t.streak, 'streak'], [t.best, 'best']].map(([a, b]) => `<div><b>${Number(a) >= 0 ? Number(a) : String(a).replace(/[^\d%]/g, '')}</b><span>${b}</span></div>`).join('');
+  $('bars').innerHTML = t.dist.map((n, i) => `<div class="bar"><span>${i + 1}</span><i style="width:${Math.max(4, 100 * Number(n) / max)}%">${Number(n)}</i></div>`).join('');
+  $('where').textContent = localOk ? 'Your game and stats are saved on this device.' : 'This browser won’t let the game save: closing it loses your progress.';
+  $('stats').showModal();
+};
+document.querySelectorAll('.close').forEach(b => b.onclick = () => b.closest('dialog').close());
+
+let kept = null;
+try { kept = JSON.parse(localStorage.getItem(KEY)); } catch { localOk = false; }
+if (good(kept?.S)) {
+  S = kept.S;
+  if (Array.isArray(kept.draft) && kept.draft.length === LEN) { draft = kept.draft; cur = Math.min(LEN, kept.cur | 0); }
+} else S = fresh();
+saveLocal(); draw();
+// Two open windows: pick up what the other one saved.
+addEventListener('storage', e => {
+  if (e.key !== KEY || busy) return;
+  try { const k = JSON.parse(e.newValue); if (good(k?.S)) { S = k.S; draft = k.draft; cur = k.cur; draw(); } } catch {}
+});
+
+let ask = null;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); ask = e; $('install').hidden = false; });
+$('install').onclick = () => { ask?.prompt(); ask = null; $('install').hidden = true; };
+addEventListener('appinstalled', () => { $('install').hidden = true; navigator.storage?.persist?.().catch(() => {}); });
+navigator.serviceWorker?.register('sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>
